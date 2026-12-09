@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,9 +29,13 @@ class AuthFlowTest {
 
     @DynamicPropertySource
     static void jwtProperties(DynamicPropertyRegistry registry) {
-        // A fixed 32-byte test secret, so these tests don't depend on your real one
         registry.add("app.jwt.secret", () -> Base64.getEncoder().encodeToString(
                 "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    // A brand-new email each time, so tests never collide with real users in the dev database
+    private String uniqueEmail(String prefix) {
+        return prefix + "." + UUID.randomUUID() + "@example.com";
     }
 
     private String registerBody(String email) {
@@ -54,18 +59,20 @@ class AuthFlowTest {
 
     @Test
     void registerReturnsTokenAndProfile() throws Exception {
+        String email = uniqueEmail("alice");
         mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON).content(registerBody("alice@example.com")))
+                        .contentType(MediaType.APPLICATION_JSON).content(registerBody(email)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
-                .andExpect(jsonPath("$.email").value("alice@example.com"));
+                .andExpect(jsonPath("$.email").value(email));
     }
 
     @Test
     void duplicateEmailIsRejectedWith409() throws Exception {
-        registerAndGetToken("bob@example.com");
+        String email = uniqueEmail("bob");
+        registerAndGetToken(email);
         mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON).content(registerBody("bob@example.com")))
+                        .contentType(MediaType.APPLICATION_JSON).content(registerBody(email)))
                 .andExpect(status().isConflict());
     }
 
@@ -81,27 +88,29 @@ class AuthFlowTest {
 
     @Test
     void wrongPasswordReturns401() throws Exception {
-        registerAndGetToken("carol@example.com");
+        String email = uniqueEmail("carol");
+        registerAndGetToken(email);
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(loginBody("carol@example.com", "wrong-password")))
+                        .content(loginBody(email, "wrong-password")))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void loginThenCallProtectedEndpoint() throws Exception {
-        registerAndGetToken("dave@example.com");
+        String email = uniqueEmail("dave");
+        registerAndGetToken(email);
 
         MvcResult login = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(loginBody("dave@example.com", "password123")))
+                        .content(loginBody(email, "password123")))
                 .andExpect(status().isOk())
                 .andReturn();
         String token = JsonPath.read(login.getResponse().getContentAsString(), "$.accessToken");
 
         mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("dave@example.com"));
+                .andExpect(jsonPath("$.email").value(email));
     }
 
     @Test
