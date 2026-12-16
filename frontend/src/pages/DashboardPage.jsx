@@ -1,26 +1,25 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
-import { deposit, getTransactions, getWallet } from '../api/endpoints'
+import { Link, useNavigate } from 'react-router'
+import { createPaymentOrder, getTransactions, getWallet } from '../api/endpoints'
 import TransactionList from '../components/TransactionList'
 import { useAuth } from '../context/useAuth'
 import { formatMoney, isValidAmount } from '../utils/format'
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
 
   const [wallet, setWallet] = useState(null)
   const [recent, setRecent] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [refreshKey, setRefreshKey] = useState(0)   // increase it to reload the data
 
   const [amount, setAmount] = useState('')
-  const [depositError, setDepositError] = useState('')
-  const [depositMessage, setDepositMessage] = useState('')
-  const [depositing, setDepositing] = useState(false)
+  const [topUpError, setTopUpError] = useState('')
+  const [starting, setStarting] = useState(false)
 
   useEffect(() => {
-    let cancelled = false   // ignore answers that arrive after the page was left
+    let cancelled = false
     Promise.all([getWallet(), getTransactions(0, 5)])
       .then(([walletData, history]) => {
         if (cancelled) return
@@ -37,28 +36,24 @@ export default function DashboardPage() {
     return () => {
       cancelled = true
     }
-  }, [refreshKey])
+  }, [])
 
-  const handleDeposit = async (event) => {
+  const handleTopUp = async (event) => {
     event.preventDefault()
-    setDepositError('')
-    setDepositMessage('')
+    setTopUpError('')
 
     if (!isValidAmount(amount)) {
-      setDepositError('Enter a valid amount, for example 25 or 25.50')
+      setTopUpError('Enter a valid amount, for example 25 or 25.50')
       return
     }
 
-    setDepositing(true)
+    setStarting(true)
     try {
-      await deposit(Number(amount))
-      setAmount('')
-      setDepositMessage('Money added to your wallet')
-      setRefreshKey((key) => key + 1)   // reload balance and recent activity
+      const order = await createPaymentOrder(Number(amount))
+      navigate(`/checkout/${order.orderId}`)
     } catch (err) {
-      setDepositError(err.message)
-    } finally {
-      setDepositing(false)
+      setTopUpError(err.message)
+      setStarting(false)
     }
   }
 
@@ -80,15 +75,17 @@ export default function DashboardPage() {
           <Link className="btn" to="/send">Send money</Link>
         </div>
 
-        <form className="card" onSubmit={handleDeposit}>
+        <form className="card" onSubmit={handleTopUp}>
           <h2>Add money</h2>
+          <p className="muted small">
+            You will be taken to a payment page. Money is added only after the payment is confirmed.
+          </p>
           <label htmlFor="amount">Amount</label>
           <input id="amount" inputMode="decimal" placeholder="0.00"
                  value={amount} onChange={(e) => setAmount(e.target.value)} />
-          {depositError && <p className="alert alert-error">{depositError}</p>}
-          {depositMessage && <p className="alert alert-success">{depositMessage}</p>}
-          <button className="btn" disabled={depositing}>
-            {depositing ? 'Adding…' : 'Add money'}
+          {topUpError && <p className="alert alert-error">{topUpError}</p>}
+          <button className="btn" disabled={starting}>
+            {starting ? 'Creating payment…' : 'Continue to payment'}
           </button>
         </form>
       </section>

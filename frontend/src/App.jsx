@@ -6,6 +6,7 @@ import HistoryPage from './pages/HistoryPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import SendMoneyPage from './pages/SendMoneyPage'
+import CheckoutPage from './pages/CheckoutPage'
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
+          <Route path="checkout/:orderId" element={<CheckoutPage />} />
           <Route index element={<DashboardPage />} />
           <Route path="send" element={<SendMoneyPage />} />
           <Route path="history" element={<HistoryPage />} />

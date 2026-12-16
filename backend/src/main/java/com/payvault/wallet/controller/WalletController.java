@@ -1,6 +1,5 @@
 package com.payvault.wallet.controller;
 
-import com.payvault.wallet.dto.DepositRequest;
 import com.payvault.wallet.dto.PageResponse;
 import com.payvault.wallet.dto.TransactionResponse;
 import com.payvault.wallet.dto.TransferRequest;
@@ -30,12 +29,8 @@ public class WalletController {
         return walletService.getWallet(authentication.getName());
     }
 
-    @PostMapping("/deposit")
-    public ResponseEntity<TransactionResponse> deposit(Authentication authentication,
-                                                       @Valid @RequestBody DepositRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(walletService.deposit(authentication.getName(), request));
-    }
+    // There is deliberately no deposit endpoint: money enters only through the
+    // payment flow (PaymentService), never because a client asked for it.
 
     @PostMapping("/transfer")
     public ResponseEntity<TransactionResponse> transfer(Authentication authentication,

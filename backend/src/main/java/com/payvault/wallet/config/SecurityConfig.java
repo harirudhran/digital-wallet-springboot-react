@@ -1,5 +1,7 @@
 package com.payvault.wallet.config;
 
+import org.springframework.http.HttpMethod;
+
 import com.payvault.wallet.security.JwtAuthFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -32,6 +34,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**", "/api/hello",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**")
                         .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, e) ->
